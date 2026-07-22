@@ -22,6 +22,9 @@ type commonOpts struct {
 	noHostname bool
 	redact     stringSlice
 	noLog      bool
+	// debugEndpoint opts in to honoring a non-default Pushover API endpoint
+	// (PUSHOVER_ENDPOINT or `endpoint` in the config file). Testing only.
+	debugEndpoint bool
 }
 
 // app bundles the resolved runtime dependencies for a command.
@@ -64,6 +67,15 @@ func buildApp(ctx context.Context, c commonOpts) (*app, error) {
 		return nil, err
 	}
 
+	// An overridden API endpoint redirects credentials and message contents to
+	// an arbitrary URL, so a PUSHOVER_ENDPOINT/config `endpoint` value is
+	// ignored — with a loud warning — unless --debug-endpoint opts in.
+	endpoint := cfg.Pushover.Endpoint
+	if endpoint != "" && !c.debugEndpoint {
+		fmt.Fprintln(os.Stderr, ui.Yellow("warning: ")+"ignoring Pushover endpoint override "+endpoint+" (pass --debug-endpoint to honor it)")
+		endpoint = ""
+	}
+
 	transport := notify.NewPushover(notify.PushoverConfig{
 		Token:           cfg.Pushover.Token,
 		User:            cfg.Pushover.User,
@@ -71,7 +83,7 @@ func buildApp(ctx context.Context, c commonOpts) (*app, error) {
 		HTML:            cfg.HTMLEnabled(),
 		EmergencyRetry:  time.Duration(cfg.Pushover.EmergencyRetrySeconds) * time.Second,
 		EmergencyExpire: time.Duration(cfg.Pushover.EmergencyExpireSeconds) * time.Second,
-		Endpoint:        cfg.Pushover.Endpoint,
+		Endpoint:        endpoint,
 	})
 
 	d := notify.NewDispatcher(transport, redactor, notify.DefaultRetryPolicy())

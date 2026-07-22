@@ -17,6 +17,8 @@ grep -q 'done' out.txt && notifier send --priority high 'enumeration complete'
 
 Notifications are delivered via [Pushover](https://pushover.net/) (reliable background push on iOS/Android, works the same from a laptop or a cloud box). notifier is a single static binary for **Linux, macOS, and Windows** (amd64 + arm64) with no runtime dependencies.
 
+> **Disclaimer.** This is a personal tool, published as-is for my own use. It comes with **no warranty and no support**, and I make no promises about its security, correctness, or fitness for any purpose. If you choose to use it, you do so entirely **at your own risk**. Read the [Security notes](#security-notes) before pointing it at anything sensitive.
+
 ---
 
 ## Install
@@ -25,7 +27,7 @@ Notifications are delivered via [Pushover](https://pushover.net/) (reliable back
 curl -fsSL https://raw.githubusercontent.com/kevinafarrow/notifier/main/install.sh | sh
 ```
 
-This installs `notifier` (and a short `noti` alias) to `/usr/local/bin` — or `~/.local/bin` if that isn't writable. On a fresh cloud box you can also grab a single binary directly from the [releases page](https://github.com/kevinafarrow/notifier/releases).
+This installs `notifier` to `/usr/local/bin` — or `~/.local/bin` if that isn't writable. On a fresh cloud box you can also grab a single binary directly from the [releases page](https://github.com/kevinafarrow/notifier/releases).
 
 From source:
 
@@ -121,12 +123,34 @@ notifier send --priority critical "DATABASE DOWN"
 
 ## Security notes
 
-notifier is built for engagement work, where output can contain client data.
+notifier is built for engagement work, where wrapped-command output can contain client data. Understand what it sends before pointing it at anything sensitive.
 
-- **Redaction.** `--redact 'regex'` (repeatable, plus a `redact` list in the config file) masks matches with `▓▓▓` in *outgoing* notifications, before anything leaves the machine. Combine with `--no-output` for the strict case.
+### What leaves your machine
+
+When a notification fires, notifier makes an HTTPS request to the Pushover API containing your Pushover token and user key, the notification title (hostname, job name, exit status), and — on failures and alerts — a tail of the wrapped command's output.
+
+- **Pushover sees your message contents.** Titles and any included output body are transmitted to, and processed by, Pushover (a third party) and delivered to their app on your phone. Treat anything that could appear in output as visible to Pushover. Review their [privacy policy](https://pushover.net/privacy) and terms yourself.
+- **A failed command's tail often contains secrets.** Stack traces, `set -x` traces, environment dumps, and connection strings routinely land in stderr. Since failures include a tail *by default*, assume output leaves the machine unless you take one of the steps below.
+
+### Controlling what is sent
+
+- **Redaction.** `--redact 'regex'` (repeatable, plus a `redact` list in the config file) masks matches with `▓▓▓` in *outgoing* notifications, before anything leaves the machine. Redaction is **opt-in** — nothing is masked unless you configure a pattern.
+- **Suppress output entirely.** `--no-output` never includes any command output in notifications; combine with `--redact` for the strict case. `--no-hostname` (or `show_hostname = false`) drops a client-identifying hostname from the title.
 - **Least data by default.** Successful runs send no output body; only failures include a tail, capped to Pushover's ~1024-character limit.
-- **Local event log.** A structured JSONL timeline of runs, alerts, and deliveries is kept at `~/.local/state/notifier/events.log` (mode 0600, unredacted, local-only) for engagement records and delivery debugging. Disable per-run with `--no-log`.
-- **Undelivered alerts fail loud.** If a notification can't be delivered after retries, notifier prints a banner and appends the full intended notification to `~/.local/state/notifier/undelivered.log` — it never disappears silently.
+
+### Local state
+
+- **The local event log is unredacted.** A structured JSONL timeline of runs, alerts, and deliveries is kept at `~/.local/state/notifier/events.log` (mode 0600, local-only) for engagement records and delivery debugging. Redaction does **not** apply to it — captured lines are stored verbatim, so don't paste it into bug reports. Disable per-run with `--no-log`.
+- **Undelivered alerts fail loud.** If a notification can't be delivered after retries, notifier prints a banner and appends the full intended notification to `~/.local/state/notifier/undelivered.log` (also unredacted) — it never disappears silently.
+- **Credentials on disk.** `notifier init` writes your Pushover token and user key to `~/.config/notifier/config.toml` (mode 0600). Anyone who can read that file can send notifications as you. On ephemeral boxes, prefer the `PUSHOVER_*` environment variables over a config file.
+
+### Endpoint override
+
+The API endpoint can be overridden via `PUSHOVER_ENDPOINT` or a config `endpoint` value — useful only for testing against a local mock. Because an override would redirect your credentials and message contents to an arbitrary URL, notifier **ignores it and prints a warning** unless you also pass `--debug-endpoint`. Leave it unset in normal use.
+
+### Reporting a vulnerability
+
+See [SECURITY.md](SECURITY.md).
 
 ---
 

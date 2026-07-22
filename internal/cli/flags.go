@@ -13,6 +13,7 @@ func registerCommon(fs *flag.FlagSet, c *commonOpts) {
 	fs.BoolVar(&c.noHostname, "no-hostname", false, "omit the hostname from the notification title")
 	fs.Var(&c.redact, "redact", "regex to mask in outgoing notifications (repeatable)")
 	fs.BoolVar(&c.noLog, "no-log", false, "disable the local event log for this run")
+	fs.BoolVar(&c.debugEndpoint, "debug-endpoint", false, "honor a PUSHOVER_ENDPOINT/config endpoint override (testing only)")
 }
 
 // stringSlice is a flag.Value that accumulates repeated flag occurrences, used

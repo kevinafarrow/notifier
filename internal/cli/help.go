@@ -60,6 +60,7 @@ func printWrapHelp() {
 	fmt.Fprintln(out)
 	fmt.Fprintln(out, h("GENERAL"))
 	fmt.Fprintln(out, "  "+f("--color")+" auto|always|never  "+f("--config")+" path   "+f("--no-log"))
+	fmt.Fprintln(out, "  "+f("--debug-endpoint")+"          honor a PUSHOVER_ENDPOINT/config endpoint override (testing only)")
 }
 
 func printSendHelp() {

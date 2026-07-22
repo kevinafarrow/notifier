@@ -31,7 +31,9 @@ type Pushover struct {
 	EmergencyRetrySeconds  int    `toml:"emergency_retry_seconds"`
 	EmergencyExpireSeconds int    `toml:"emergency_expire_seconds"`
 	// Endpoint overrides the Pushover API URL; primarily for testing. Set via
-	// the PUSHOVER_ENDPOINT environment variable.
+	// the PUSHOVER_ENDPOINT environment variable. Because an override redirects
+	// credentials and message contents, the CLI ignores it unless the
+	// --debug-endpoint flag is also passed.
 	Endpoint string `toml:"endpoint"`
 }
 
