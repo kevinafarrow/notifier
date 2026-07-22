@@ -27,7 +27,7 @@ Notifications are delivered via [Pushover](https://pushover.net/) (reliable back
 curl -fsSL https://raw.githubusercontent.com/kevinafarrow/notifier/main/install.sh | sh
 ```
 
-This installs `notifier` to `/usr/local/bin` — or `~/.local/bin` if that isn't writable. On a fresh cloud box you can also grab a single binary directly from the [releases page](https://github.com/kevinafarrow/notifier/releases).
+This installs `notifier` to `/usr/local/bin` — or `~/.local/bin` if that isn't writable. The installer verifies the downloaded binary's SHA-256 against the release's `SHA256SUMS` and refuses to install on a mismatch. On a fresh cloud box you can also grab a single binary directly from the [releases page](https://github.com/kevinafarrow/notifier/releases).
 
 From source:
 

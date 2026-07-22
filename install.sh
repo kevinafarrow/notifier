@@ -1,6 +1,7 @@
 #!/usr/bin/env sh
 # notifier installer: detects your OS/arch, downloads the matching release
-# binary from GitHub, and installs it.
+# binary from GitHub, verifies its SHA-256 against the release's SHA256SUMS,
+# and installs it.
 #
 #   curl -fsSL https://raw.githubusercontent.com/kevinafarrow/notifier/main/install.sh | sh
 #
@@ -12,6 +13,28 @@ set -eu
 
 say() { printf '%s\n' "$*" >&2; }
 die() { say "error: $*"; exit 1; }
+
+# fetch URL DEST — download URL to DEST using curl or wget.
+fetch() {
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsSL "$1" -o "$2"
+  elif command -v wget >/dev/null 2>&1; then
+    wget -qO "$2" "$1"
+  else
+    die "need curl or wget"
+  fi
+}
+
+# sha256 FILE — print the file's lowercase SHA-256 hex digest, or fail.
+sha256() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$1" | awk '{print $1}'
+  elif command -v shasum >/dev/null 2>&1; then
+    shasum -a 256 "$1" | awk '{print $1}'
+  else
+    return 1
+  fi
+}
 
 # The entire installer runs inside main() so that a truncated download of this
 # script (via curl | sh) can never execute a partial sequence of commands.
@@ -36,12 +59,14 @@ main() {
 
   asset="notifier-${os}-${arch}"
 
-  # --- resolve download URL --------------------------------------------------
+  # --- resolve download URLs -------------------------------------------------
   if [ "$VERSION" = "latest" ]; then
-    url="https://github.com/${REPO}/releases/latest/download/${asset}"
+    base="https://github.com/${REPO}/releases/latest/download"
   else
-    url="https://github.com/${REPO}/releases/download/${VERSION}/${asset}"
+    base="https://github.com/${REPO}/releases/download/${VERSION}"
   fi
+  url="${base}/${asset}"
+  sumsurl="${base}/SHA256SUMS"
 
   # --- choose an install dir -------------------------------------------------
   bindir="${NOTIFIER_BINDIR:-/usr/local/bin}"
@@ -58,20 +83,31 @@ main() {
   fi
 
   tmp="$(mktemp)"
-  trap 'rm -f "$tmp"' EXIT
+  sums="$(mktemp)"
+  trap 'rm -f "$tmp" "$sums"' EXIT
 
   say "downloading $asset ($VERSION)..."
-  if command -v curl >/dev/null 2>&1; then
-    curl -fsSL "$url" -o "$tmp" || die "download failed: $url"
-  elif command -v wget >/dev/null 2>&1; then
-    wget -qO "$tmp" "$url" || die "download failed: $url"
-  else
-    die "need curl or wget"
+  fetch "$url" "$tmp" || die "download failed: $url"
+
+  # --- verify checksum -------------------------------------------------------
+  say "verifying checksum..."
+  fetch "$sumsurl" "$sums" || die "could not download SHA256SUMS: $sumsurl"
+  # Accept both "<hash>  file" (text) and "<hash> *file" (binary) formats.
+  expected="$(awk -v f="$asset" '$2==f || $2=="*"f {print $1; exit}' "$sums")"
+  [ -n "$expected" ] || die "no checksum for $asset in SHA256SUMS"
+  actual="$(sha256 "$tmp")" || die "cannot verify: need sha256sum or shasum"
+  if [ "$expected" != "$actual" ]; then
+    die "checksum mismatch for $asset
+  expected: $expected
+  actual:   $actual
+Refusing to install. The download may be corrupt or tampered with."
   fi
 
+  # --- install ---------------------------------------------------------------
   chmod +x "$tmp"
   $SUDO mv "$tmp" "$bindir/notifier"
   trap - EXIT
+  rm -f "$sums"
 
   say "installed notifier -> $bindir/notifier"
   case ":$PATH:" in
