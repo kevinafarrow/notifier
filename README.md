@@ -168,10 +168,23 @@ color = "auto"
 # redact = ['(?i)password=\S+']    # always-on redaction patterns
 ```
 
-## Building release binaries
+## Cutting a release
+
+Releases are driven by version tags. Pushing a `v*` tag triggers `.github/workflows/release.yml`, which runs the tests, cross-compiles all six platform binaries, and attaches them (plus `SHA256SUMS`) to the GitHub Release. Once that's published, the `install.sh` one-liner above works.
 
 ```sh
-scripts/build-release.sh v0.1.0   # cross-compiles all platforms into dist/
+git push origin main               # publish your commits first
+
+git tag v0.1.0                     # create the version tag
+git push origin v0.1.0             # push it → CI builds + publishes the release
 ```
 
-Tagging a `v*` release on GitHub builds and publishes the binaries automatically (see `.github/workflows/release.yml`).
+Use [semver](https://semver.org/) tags (`v0.2.0`, `v1.0.0`, …). The tag name becomes the version reported by `notifier version` (stamped in via `-ldflags`).
+
+To build the binaries locally without cutting a release:
+
+```sh
+scripts/build-release.sh v0.1.0    # cross-compiles all platforms into dist/
+```
+
+Before depending on a release, run `notifier init` then `notifier test` to confirm a notification reaches your phone.
