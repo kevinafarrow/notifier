@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"io"
 	"os"
 
 	"github.com/kevinafarrow/notifier/internal/ui"
@@ -10,8 +11,12 @@ import (
 func h(s string) string { return ui.Bold(ui.Cyan(s)) } // section header
 func f(s string) string { return ui.Green(s) }         // flag name
 
-func printMainHelp() {
-	out := os.Stderr
+func printMainHelp() { writeMainHelp(os.Stderr) }
+
+// writeMainHelp prints the overview plus the wrap-mode flags. Wrap is the
+// default mode and has no subcommand name, so its flags belong on the main
+// help screen; otherwise there is no obvious way to discover them.
+func writeMainHelp(out io.Writer) {
 	fmt.Fprintln(out, ui.Bold("notifier")+" — wrap a command and get notified on your phone when it finishes, fails, or matches a pattern.")
 	fmt.Fprintln(out)
 	fmt.Fprintln(out, h("USAGE"))
@@ -20,6 +25,10 @@ func printMainHelp() {
 	fmt.Fprintln(out, "  notifier init                      write the config file")
 	fmt.Fprintln(out, "  notifier test                      verify credentials + connectivity")
 	fmt.Fprintln(out, "  notifier version                   print version")
+	fmt.Fprintln(out)
+	fmt.Fprintln(out, "Wrap-mode flags go before "+f("--")+"; everything after it is your command, passed through verbatim.")
+	fmt.Fprintln(out)
+	writeWrapFlags(out)
 	fmt.Fprintln(out)
 	fmt.Fprintln(out, h("EXAMPLES"))
 	fmt.Fprintln(out, ui.Dim("  # notify when a long rsync finishes or stalls"))
@@ -31,15 +40,23 @@ func printMainHelp() {
 	fmt.Fprintln(out, ui.Dim("  # fire a notification from your own bash condition"))
 	fmt.Fprintln(out, "  grep -q 'done' out.txt && notifier send --priority high 'enumeration complete'")
 	fmt.Fprintln(out)
-	fmt.Fprintln(out, "Run "+f("notifier <command> -h")+" for command-specific flags.")
+	fmt.Fprintln(out, "Run "+f("notifier send -h")+", "+f("notifier init -h")+" or "+f("notifier test -h")+" for subcommand flags.")
 }
 
-func printWrapHelp() {
-	out := os.Stderr
+func printWrapHelp() { writeWrapHelp(os.Stderr) }
+
+func writeWrapHelp(out io.Writer) {
 	fmt.Fprintln(out, h("USAGE")+"\n  notifier [flags] -- <command>")
 	fmt.Fprintln(out)
 	fmt.Fprintln(out, "Everything after "+f("--")+" is your command, passed through verbatim.")
 	fmt.Fprintln(out)
+	writeWrapFlags(out)
+}
+
+// redactConfigNote explains the always-on config-file counterpart to --redact.
+const redactConfigNote = "also always-on: redact = ['regex', ...] under [defaults] in the config file"
+
+func writeWrapFlags(out io.Writer) {
 	fmt.Fprintln(out, h("ALERTS"))
 	fmt.Fprintln(out, "  "+f("--alert")+" regex             match in output → High-priority alert (repeatable)")
 	fmt.Fprintln(out, "  "+f("--alert-critical")+" regex    match in output → Emergency alert (repeatable)")
@@ -49,6 +66,7 @@ func printWrapHelp() {
 	fmt.Fprintln(out, "  "+f("--tail")+" N                  lines of output to include on failure")
 	fmt.Fprintln(out, "  "+f("--no-output")+"               never include command output in notifications")
 	fmt.Fprintln(out, "  "+f("--redact")+" regex            mask matches in outgoing notifications (repeatable)")
+	fmt.Fprintln(out, "                            "+ui.Dim(redactConfigNote))
 	fmt.Fprintln(out, "  "+f("--name")+" label              job label in the notification title")
 	fmt.Fprintln(out, "  "+f("--no-hostname")+"             omit the hostname from the title")
 	fmt.Fprintln(out)
@@ -63,13 +81,15 @@ func printWrapHelp() {
 	fmt.Fprintln(out, "  "+f("--debug-endpoint")+"          honor a PUSHOVER_ENDPOINT/config endpoint override (testing only)")
 }
 
-func printSendHelp() {
-	out := os.Stderr
+func printSendHelp() { writeSendHelp(os.Stderr) }
+
+func writeSendHelp(out io.Writer) {
 	fmt.Fprintln(out, h("USAGE")+"\n  notifier send [flags] \"message\"")
 	fmt.Fprintln(out)
 	fmt.Fprintln(out, "  "+f("--priority")+" level    lowest|low|normal|high|critical (default normal)")
 	fmt.Fprintln(out, "  "+f("--name")+" label       job label in the title")
 	fmt.Fprintln(out, "  "+f("--redact")+" regex      mask matches before sending (repeatable)")
+	fmt.Fprintln(out, "                      "+ui.Dim(redactConfigNote))
 	fmt.Fprintln(out, "  "+f("--no-hostname")+"       omit the hostname   "+f("--config")+" path   "+f("--color")+" mode")
 }
 
